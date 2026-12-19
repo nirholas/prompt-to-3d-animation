@@ -1,7 +1,7 @@
 # Draft: pull request to xai-org/xai-cookbook
 
 Not opened. The owner opens it, only after Eric Zakariasson says a 3D example is welcome.
-Steps are in LEDGER.md, "Owner actions". Fill in the `<...>` spots (other than `output/<move>/`) once the live run is done.
+Fill in the `<...>` spots (other than `output/<move>/`) once the live run is done.
 
 **Title:** `[Content] Prompt to 3D Animation`
 
