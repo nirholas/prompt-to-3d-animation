@@ -1,7 +1,8 @@
 # Draft: comment in the three.ws PR #883 thread (owner posts, owner decides when)
 
 Not posted. The owner is waiting for Eric's answer on whether a 3D recipe is welcome before anything is shared.
-Post this only after that answer, and only once the demo is a real run.
+Post this only after that answer, and only once the demo is a real run (`media/demo.mp4` from a live recording, not
+`media/demo-fixture.mp4`).
 
 ---
 

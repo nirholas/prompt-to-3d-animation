@@ -14,9 +14,12 @@ retargeted onto a humanoid rig. Then Grok vision compares the video with the ani
 It's text-to-motion and markerless motion capture in one TypeScript app, with no mocap suit, no camera and no
 animator. A clip costs about as much as a few seconds of AI video: **$0.86 to $1.20 a run** in our live tests.
 
-![The app after a run: the source video and the animated 3D mannequin play side by side, with Grok's check scoring the match 82/100](media/screenshot-3-result.png)
+![The app after a run: the source video and the animated 3D mannequin play side by side, with the check's score and the GLB, BVH, video and report downloads](media/screenshot-3-result.png)
 
-▶ [Watch the 30-second demo](media/demo.mp4)
+▶ [Watch the demo](media/demo-fixture.mp4). The screenshot and the demo are a fixture recording: the page, the pose
+estimation, the retargeting and the export are real, but the plan, the video and the verdict come from the mock API in
+`test/mock-grok.ts`, with a Wikimedia Commons clip in place of Grok Imagine's video. The numbers in [Cost and speed](#cost-and-speed)
+and [What works and what doesn't](#what-works-and-what-doesnt) are from live runs.
 
 ## Contents
 
@@ -147,7 +150,7 @@ examples/prompt-to-3d-animation/   The app, laid out to drop into the xAI Grok A
   typescript/public/               Browser app: capture, motion solving, retargeting, export
   typescript/test/                 Unit, integration and end-to-end tests with a mock Grok API
 feasibility/                       Capture tests on openly licensed real-world clips
-media/                             Demo video and screenshots
+media/                             Demo video and screenshots (fixture recording)
 drafts/                            Draft cookbook pull requests
 ```
 

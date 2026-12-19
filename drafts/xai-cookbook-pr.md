@@ -1,7 +1,8 @@
 # Draft: pull request to xai-org/xai-cookbook
 
 Not opened. The owner opens it, only after Eric Zakariasson says a 3D example is welcome.
-Fill in the `<...>` spots (other than `output/<move>/`) once the live run is done.
+The live numbers below are filled in from the five live runs on 2026-12-19. The one spot left is `<attach demo.mp4>`:
+record a live run first (`bash media/record-demo.sh`, which writes `media/demo.mp4`), then attach it.
 
 **Title:** `[Content] Prompt to 3D Animation`
 
