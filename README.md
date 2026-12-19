@@ -1,6 +1,5 @@
 # Prompt to 3D Animation: AI Motion Capture from Text
 
-[![CI](https://github.com/nirholas/prompt-to-3d-animation/actions/workflows/ci.yml/badge.svg)](https://github.com/nirholas/prompt-to-3d-animation/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Node.js 22.13+](https://img.shields.io/badge/node-%3E%3D22.13-339933?logo=node.js&logoColor=white)](examples/prompt-to-3d-animation/typescript/package.json)
 [![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)](examples/prompt-to-3d-animation/typescript/src)
