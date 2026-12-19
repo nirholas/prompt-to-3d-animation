@@ -2,7 +2,7 @@
 
 Not opened. The owner opens it, only after Eric Zakariasson says a 3D example is welcome.
 The live numbers below are filled in from the five live runs on 2026-12-19. The one spot left is `<attach demo.mp4>`:
-record a live run first (`bash media/record-demo.sh`, which writes `media/demo.mp4`), then attach it.
+attach `media/demo.mp4` (47 s, a live run of "a zombie walk" on 2026-12-19).
 
 **Title:** `[Content] Prompt to 3D Animation`
 
