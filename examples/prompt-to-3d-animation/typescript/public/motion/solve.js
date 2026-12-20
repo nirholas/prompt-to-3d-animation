@@ -82,6 +82,25 @@ export function solveMotion(capture, model, options = {}) {
   return { track, stage, rig, motion, root, report };
 }
 
+/**
+ * The motion every output needs, solved from one capture: `judged` on the mannequin with root motion, which
+ * lines up with the video for the check; `exported`, what the GLB gets, on the user's character if there is
+ * one, with the travel as asked; and `bvh`, the mannequin's skeleton with the same travel setting, which is
+ * what the BVH is written from (it needs the mannequin's zero rest rotations). With root motion and no
+ * character of the user's, all three are the same solve.
+ * @param {Capture} capture @param {import("three").Object3D} mannequin
+ * @param {{ loop: boolean, rootMotion?: "root" | "in-place", character?: { model: import("three").Object3D, vrmHumanBones?: Record<string, import("three").Object3D>, rig?: import("./rig.js").Rig } }} options
+ */
+export function solveOutputs(capture, mannequin, options) {
+  const { loop, character } = options;
+  const rootMotion = options.rootMotion ?? "root";
+  const judged = solveMotion(capture, mannequin, { loop, rootMotion: "root" });
+  const loopWindow = judged.report.loop;
+  const bvh = rootMotion === "root" ? judged : solveMotion(capture, mannequin, { loop, loopWindow, rootMotion });
+  const exported = character ? solveMotion(capture, character.model, { loop, loopWindow, rootMotion, vrmHumanBones: character.vrmHumanBones, rig: character.rig }) : bvh;
+  return { judged, exported, bvh };
+}
+
 /** A capture that didn't find enough of a body to animate. */
 export class CaptureError extends Error {
   /** @param {string} message @param {{ fullBody: number, found: number }} shares */
