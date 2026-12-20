@@ -178,6 +178,28 @@ test("API failures come back as clear errors", async () => {
   assert.deepEqual(planCosts, ["plan"]);
 });
 
+test("a move Grok declines, or one that isn't a person's, stops at the plan with a clear message and its cost", async () => {
+  for (const [scenario, expected] of [
+    // As seen live: reasoning that says why, then a plan with an empty video prompt.
+    ["plan-declined", /^Grok didn't write a video prompt for this move, which usually means it declined it \(for example graphic violence\)\. Nothing was filmed; the plan cost \$0\.0\d\d\./],
+    ["plan-refusal", /^Grok declined to plan this move: I can't help plan a video of someone being killed\. Nothing was filmed; the plan cost \$0\.0\d\d\./],
+    ["not-a-person", /^Only one person's motion can be captured, and this isn't that: A cat is an animal, not a person\. Nothing was filmed/],
+  ] as const) {
+    mock.setScenario(scenario);
+    const costs: { step: string; usd: number }[] = [];
+    await assert.rejects(runMove("a move", { outputRoot: root }, { cost: (c) => costs.push(c) }), (error: Error) => {
+      assert.match(error.message, expected);
+      assert.doesNotMatch(error.message, /schema/);
+      assert.equal(error.name, "PlanStopped");
+      return true;
+    });
+    // The plan was billed and is counted; nothing else was asked for.
+    assert.deepEqual(costs.map((c) => c.step), ["plan"], scenario);
+    assert.ok(costs[0].usd > 0.001, `${scenario} plan cost ${costs[0].usd}`);
+    assert.equal(requests("/v1/videos/generations").length, 0, scenario);
+  }
+});
+
 test("stopping a run aborts it while the video renders", async () => {
   mock.setScenario("slow");
   const abort = new AbortController();

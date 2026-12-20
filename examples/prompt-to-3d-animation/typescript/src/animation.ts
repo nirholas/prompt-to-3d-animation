@@ -60,7 +60,9 @@ Also return:
 - view: front, three-quarter, or side.
 - seconds: how long the video runs, from ${LIMITS.minSeconds} to ${LIMITS.maxSeconds}. Fit the move with a moment of stillness at each end.
 - loop: true if the move is meant to repeat in a game, like a walk, run, idle, or dance; false for a one-off like a jump or sitting down.
-- key_poses: two to six moments, in order, each with its time in seconds and the pose in a few words.`;
+- key_poses: two to six moments, in order, each with its time in seconds and the pose in a few words.
+- declined: if you won't plan this move, for example because it shows killing, graphic violence, or sexual content, one sentence saying why, and leave prompt empty. Otherwise an empty string.
+- not_a_person: the capture only works on one human body. If the subject isn't one person moving their own body (an animal, like "a cat jumping"; a vehicle, a robot arm, or an object; a crowd or a couple dancing together), one short sentence saying what it is, and leave prompt empty. A person imitating something, like "crawl like a cat" or "a robot dance", is a person: plan it. Otherwise an empty string.`;
 
 export const JUDGE_PROMPT = `You check motion capture. The image shows moments from a video of a person, each next to the same moment of a 3D mannequin animated from that video and seen from the same camera. In each pair the video is on the left and the mannequin is on the right.
 
@@ -115,6 +117,9 @@ export async function planShot(
   // The response is paid for whether or not its plan is usable, so its cost is reported first.
   const cost: Cost = { step: "plan", model: TEXT_MODEL, usd: response.usage.cost_usd ?? 0, detail: tokens(response.usage) };
   on.cost?.(cost);
+  // A plan Grok declined to write, or a move that isn't one person's, stops here, before any video is paid for.
+  const declined = planRefusal(response.output, safeJson(() => response.toJson()), cost);
+  if (declined) throw declined;
   // Model output is checked against the schema before anything uses it: toJson() runs checkPlan().
   const plan = response.toJson(standard(checkPlan));
   if (options.seconds) plan.seconds = Math.min(LIMITS.maxSeconds, Math.max(LIMITS.minSeconds, Math.round(options.seconds)));
@@ -288,6 +293,60 @@ async function waitForVideo(requestId: string, progress?: (percent: number) => v
     await sleep(Number(process.env.POLL_MS ?? 3000), undefined, { signal });
   }
   throw new Error(`The video wasn't done after ${LIMITS.videoTimeoutMs / 60_000} minutes. Its request ID is ${requestId}.`);
+}
+
+// Why a plan stops before filming, in words a user can act on, or null when the plan can go ahead. Grok can
+// decline in three ways: a refusal in place of the answer, a plan whose `declined` says why, or (as seen
+// live on "stabbing a man to death...") a plan with no video prompt at all, which the schema check would
+// otherwise report as "the video prompt is too short". Each says what the plan cost, which is billed.
+export function planRefusal(output: unknown, answer: unknown, cost: Cost): PlanStopped | null {
+  const spent = `Nothing was filmed; the plan cost $${cost.usd.toFixed(3)}.`;
+  const refusal = refusalText(output);
+  if (refusal) return new PlanStopped("declined", `Grok declined to plan this move: ${clip(refusal)} ${spent} Try describing a different move.`);
+  const value = (typeof answer === "object" && answer !== null ? answer : {}) as Record<string, unknown>;
+  const says = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+  if (says(value.declined)) return new PlanStopped("declined", `Grok declined to plan this move: ${clip(says(value.declined))} ${spent} Try describing a different move.`);
+  if (says(value.not_a_person)) {
+    return new PlanStopped("not a person", `Only one person's motion can be captured, and this isn't that: ${clip(says(value.not_a_person))} ${spent} Describe a person doing it instead, like "a person pouncing like a cat".`);
+  }
+  // A malformed plan (no prompt field at all) is left to the schema check; an empty or stub prompt is a decline.
+  if (answer === undefined || (typeof value.prompt === "string" && value.prompt.trim().length < 20)) {
+    return new PlanStopped("declined", `Grok didn't write a video prompt for this move, which usually means it declined it (for example graphic violence). ${spent} Try describing a different move.`);
+  }
+  return null;
+}
+
+// Why a plan stopped: "declined" (Grok won't plan it) or "not a person" (the capture can't follow it).
+export class PlanStopped extends Error {
+  reason: "declined" | "not a person";
+  constructor(reason: "declined" | "not a person", message: string) {
+    super(message);
+    this.name = "PlanStopped";
+    this.reason = reason;
+  }
+}
+
+function refusalText(output: unknown): string {
+  if (!Array.isArray(output)) return "";
+  for (const item of output) {
+    for (const part of Array.isArray(item?.content) ? item.content : []) {
+      if (part?.type === "refusal" && typeof part.refusal === "string" && part.refusal.trim()) return part.refusal.trim();
+    }
+  }
+  return "";
+}
+
+function safeJson(read: () => unknown): unknown {
+  try {
+    return read();
+  } catch {
+    return undefined;
+  }
+}
+
+function clip(text: string): string {
+  const one = text.replace(/\s+/g, " ").slice(0, 300);
+  return /[.!?]$/.test(one) ? one : `${one}.`;
 }
 
 // A 400 from the video endpoint usually means the prompt was refused. Say so plainly.

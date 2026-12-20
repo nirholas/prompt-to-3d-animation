@@ -142,6 +142,50 @@ test("a take whose body left the frame is filmed once more before any check, and
   await page.close();
 });
 
+test("the retry is off until asked for, says what it would cost, and a failed check then films nothing more", { timeout: 15 * 60_000 }, async () => {
+  mock.setScenario("retry");
+  const page = await open();
+  await page.click("summary");
+  assert.equal(await page.isChecked("#auto-retry"), false);
+  assert.equal(await page.textContent("#retry-cost"), "(films a second video: $0.70 to $1.12 more)");
+  await page.selectOption("#model", "grok-imagine-video-1.5-lite");
+  await page.selectOption("#seconds", "5");
+  assert.equal(await page.textContent("#retry-cost"), "(films a second video: about $0.15 more)");
+  await page.selectOption("#model", "grok-imagine-video-1.5");
+  await page.selectOption("#seconds", "");
+  await page.fill("#move", "jumping jacks");
+  await page.press("#move", "Enter");
+  await page.waitForSelector("#saved:not([hidden])", { timeout: 14 * 60_000 });
+  const steps = await cells(page);
+  assert.ok(steps.some((c) => c.title === "Check it against the video" && c.status === "45/100"));
+  assert.ok(!steps.some((c) => c.title === "Film take 2"), JSON.stringify(steps));
+  assert.equal(mock.state.requests.filter((r) => r.path === "/v1/videos/generations").length, 1, "one video only");
+  await page.close();
+});
+
+test("a move Grok declines says so, films nothing, and shows what the plan cost", async () => {
+  mock.setScenario("plan-declined");
+  const page = await open();
+  await page.fill("#move", "stabbing a man to death with a knife");
+  await page.press("#move", "Enter");
+  await page.waitForSelector(".cell.failed .error");
+  const failed = (await cells(page)).find((c) => c.state.includes("failed"));
+  assert.equal(failed?.title, "Plan the shot");
+  assert.match(failed?.error ?? "", /^Grok didn't write a video prompt for this move, which usually means it declined it .*Nothing was filmed; the plan cost \$0\.0\d\d\./);
+  assert.doesNotMatch(failed?.error ?? "", /schema/);
+  assert.match(await page.textContent("#cost") ?? "", /^\$0\.0\d\d so far$/);
+  assert.equal(mock.state.requests.filter((r) => r.path === "/v1/videos/generations").length, 0);
+
+  // An animal is caught at the plan too, before any video.
+  mock.setScenario("not-a-person");
+  await page.fill("#move", "a cat jumping");
+  await page.press("#move", "Enter");
+  await page.waitForSelector(".cell.failed .error");
+  assert.match((await cells(page)).find((c) => c.state.includes("failed"))?.error ?? "", /^Only one person's motion can be captured, and this isn't that: A cat is an animal/);
+  assert.equal(mock.state.requests.filter((r) => r.path === "/v1/videos/generations").length, 0);
+  await page.close();
+});
+
 test("Stop cancels a run while the video renders", async () => {
   mock.setScenario("slow");
   const page = await open();

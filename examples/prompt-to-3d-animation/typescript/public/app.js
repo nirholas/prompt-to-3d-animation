@@ -537,7 +537,8 @@ function label(text) {
 }
 /** @param {number} usd */
 function setCost(usd) {
-  $("cost").textContent = `$${usd.toFixed(2)} so far`;
+  // A run stopped after the plan costs under a cent, which two decimals would show as $0.00.
+  $("cost").textContent = `$${usd > 0 && usd < 0.01 ? usd.toFixed(3) : usd.toFixed(2)} so far`;
 }
 /** @param {string} id */
 function value(id) {

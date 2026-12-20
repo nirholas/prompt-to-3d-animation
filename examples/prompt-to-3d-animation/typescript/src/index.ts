@@ -72,6 +72,7 @@ if (!hasApiKey()) {
 console.log(values.video ? `Capturing ${values.video} as "${move}"` : `Move: ${move}`);
 
 let shown = "";
+let spent = 0;
 const abort = new AbortController();
 process.once("SIGINT", () => {
   console.log("\nStopping. A video that has started still renders and is billed, because the API can't cancel one.");
@@ -110,7 +111,10 @@ try {
         for (const part of verdict.parts) console.log(`    ${part.part.padEnd(9)} ${part.score}/10  ${part.note}`);
         for (const problem of verdict.problems) console.log(`    ! ${problem.kind} (${problem.part}): ${problem.detail}`);
       },
-      cost: (cost, total) => console.log(`  ${cost.step}: $${cost.usd.toFixed(3)} (so far $${total.toFixed(2)})`),
+      cost: (cost, total) => {
+        spent = total;
+        console.log(`  ${cost.step}: $${cost.usd.toFixed(3)} (so far $${total.toFixed(2)})`);
+      },
     },
     abort.signal,
   );
@@ -128,6 +132,8 @@ try {
 } catch (error) {
   if (abort.signal.aborted) process.exit(130);
   console.error(`\n${error instanceof Error ? error.message : String(error)}`);
+  // Whatever was billed before the failure, so a run that stops early never hides what it cost.
+  if (spent > 0) console.error(`Spent: $${spent.toFixed(3)}`);
   process.exit(1);
 }
 

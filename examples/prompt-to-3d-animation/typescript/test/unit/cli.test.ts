@@ -86,6 +86,17 @@ test("with no key, a move stops before anything is asked of the API, and says wh
   assert.equal(mock.state.requests.length, 0);
 });
 
+test("a move Grok declines ends with its message and what the plan cost", async () => {
+  mock.setScenario("plan-declined");
+  const { code, stdout, stderr } = await cli(["stabbing a man to death"]);
+  assert.equal(code, 1);
+  assert.match(stdout, /plan: \$0\.0\d\d/);
+  assert.match(stderr, /Grok didn't write a video prompt for this move, which usually means it declined it/);
+  assert.match(stderr, /^Spent: \$0\.0\d\d$/m);
+  assert.doesNotMatch(stderr, STACK);
+  assert.equal(mock.state.requests.filter((r) => r.path === "/v1/videos/generations").length, 0);
+});
+
 test("the web server says when the key is missing, and when its port is taken, without a stack trace", { timeout: 120_000 }, async () => {
   const blocker = createServer();
   await new Promise<void>((resolve) => blocker.listen(0, "127.0.0.1", resolve));
