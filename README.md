@@ -54,30 +54,53 @@ in [Cost and speed](#cost-and-speed) and [What works and what doesn't](#what-wor
 
 ## Quick start
 
-You need **Node.js 22.13 or later** and an **xAI API key** (`XAI_API_KEY`).
+You need **Node.js 22.13 or later** and an **xAI API key** (`XAI_API_KEY`). Every run is billed to that key
+(see [Cost and speed](#cost-and-speed)).
 
 ```bash
 git clone https://github.com/nirholas/prompt-to-3d-animation.git
 cd prompt-to-3d-animation
-echo "XAI_API_KEY=your-key-here" > .env
+echo "XAI_API_KEY=your-key-here" > .env    # at the root of the repo, not in typescript/
 
 cd examples/prompt-to-3d-animation/typescript
 npm install
 npm run web          # open http://localhost:3000
 ```
 
-Type a move, or click one of the samples, then click **Animate**. On first start the app downloads MediaPipe's
-30 MB pose model and checks its SHA-256.
+**Where the key goes.** `npm run web` and `npm start` read `.env` from the root of the repository, three folders
+up from `examples/prompt-to-3d-animation/typescript/` (the scripts pass `--env-file-if-exists=../../../.env` to
+Node). A `.env` anywhere else is ignored. You can also `export XAI_API_KEY=...` in your shell instead. If no key is
+set, the server says so when it starts, with the full path it expects.
 
-To run it from the terminal instead:
+**Port.** The page is served on 127.0.0.1, port 3000. If that port is taken, the server says so; pick another
+with `PORT=3001 npm run web` and open http://localhost:3001.
+
+Type a move, or click one of the samples, then click **Animate**. On first start the app downloads MediaPipe's
+30 MB pose model and checks its SHA-256. Only one person's motion can be captured: animals, vehicles and groups
+can't, and the plan step says so before any video is paid for. A move Grok won't film (graphic violence, for
+example) stops at the plan too, with Grok's reason and the plan's cost, which is about a cent.
+
+**What "done" looks like.** On the page, the last cell, **Export**, turns green and says *Saved*; the video and the
+3D character play side by side on the right, with the check's score; **Download GLB**, **BVH**, **Video** and
+**Report** appear; and the line under them names the folder the files were saved to,
+`examples/prompt-to-3d-animation/typescript/output/<move>/`. In the terminal, a run ends with
+`Saved to output/<move>/: <move>.glb, <move>.bvh, video.mp4, check.png, report.json`, the kept take's score, and
+`Total cost: $...`. A run takes about 2 to 7 minutes on a CPU, most of it finding the pose in every frame.
+
+To run it from the terminal instead, install headless Chromium once with Playwright. On Linux, add `--with-deps`,
+which also installs the system libraries Chromium needs (it runs `apt` through `sudo`):
 
 ```bash
-npx playwright-core install chromium   # once
-npm start -- "a victory dance"
+npx playwright-core install chromium               # macOS and Windows
+npx playwright-core install --with-deps chromium   # Linux
+npm start -- "a zombie walk"
 npm start -- "a zombie walk" --style "slow and stiff" --lite
 npm start -- "my dance" --video ./my-dance.mp4 --character ./my-character.vrm
 ```
 
+`npm start` with no move only prints the usage and spends nothing; `npm start -- --demo` runs the sample move
+("a victory dance"), billed like any run. A failed check films a second take only if you ask: pass `--retry`, or
+tick **Retry once if the check fails** under **Options** on the page, which shows what the second video would add.
 `npm start -- --help` lists every option. For the full guide, see the
 [recipe README](examples/prompt-to-3d-animation/README.md).
 
@@ -117,7 +140,7 @@ Each run saves to `output/<move>/`:
 | File | What it is |
 | --- | --- |
 | `<move>.glb` | The animated character as glTF binary, for three.js, Blender, Unity, Unreal, Godot and other glTF tools |
-| `<move>.bvh` | The skeleton's motion as BVH, for Blender, MotionBuilder and other animation tools |
+| `<move>.bvh` | The skeleton's motion as BVH, for Blender, MotionBuilder and other animation tools, with the same travel setting (root motion or in place) as the GLB |
 | `video.mp4` | The generated source video |
 | `check.png` | The side-by-side frames Grok judged |
 | `report.json` | Each step's settings, cost and the verdict |
@@ -140,7 +163,12 @@ Measured on 16 live runs on 2026-12-19 (8 on the default video model, 8 on `-lit
   than a quarter of a centimeter a frame.
 - **Weaker:** a hunched back comes out flatter, and fast arms can stay shaky. Jumps capture, but Grok's check
   scores them lower and less consistently than other moves.
-- **Doesn't work:** flips and anything upside down, because the pose model loses the body.
+- **Hit and miss:** flips and anything upside down. The pose model often loses a body that's upside down, even
+  in frame. One live backflip was tracked in only 41% of frames and refused; another, on 2026-12-20, was tracked in
+  63% (the capture needs 60%) and passed the check at 75/100, with the airborne part approximate. Both ran before
+  the jump fixes (framing for the highest point, keeping the flight, a retake when the capture loses the body),
+  and no flip has been filmed since, so flips may now do a little better.
+- **Doesn't work:** animals, vehicles, objects and groups. The pose model follows one human body.
 
 Your own videos work best when they follow the same rules as the shot plan: one person, a still camera, and the
 whole body in frame. The [`feasibility/`](feasibility/) folder has the capture results on 13 real videos from
@@ -184,6 +212,15 @@ estimation.
 **How much does it cost?**
 About $0.71 to $1.20 a run with `grok-imagine-video-1.5` at 720p, and about $0.18 with `--lite`
 (`grok-imagine-video-1.5-lite`). The app shows the real cost of every run.
+
+**How do I check a GLB?**
+Open it in any glTF viewer, or run the Khronos validator. Its npm package, `gltf-validator`, is a JavaScript
+library with no command-line tool, so call it from Node:
+
+```bash
+npm install --no-save gltf-validator
+node -e 'import("gltf-validator").then(async (v) => console.log((await v.validateBytes(new Uint8Array(require("fs").readFileSync(process.argv[1])))).issues))' output/zombie-walk/zombie-walk.glb
+```
 
 **Does it run offline?**
 Pose estimation, retargeting and export run locally. Planning, filming and judging call the xAI API. If you
