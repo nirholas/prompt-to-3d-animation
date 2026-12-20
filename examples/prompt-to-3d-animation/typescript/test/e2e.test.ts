@@ -105,6 +105,8 @@ test("a full run: the steps appear as cells, the player syncs, and the files dow
 test("a failed check shows its problems and films one more take", { timeout: 25 * 60_000 }, async () => {
   mock.setScenario("retry");
   const page = await open();
+  await page.click("summary");
+  await page.check("#auto-retry");
   await page.fill("#move", "jumping jacks");
   await page.press("#move", "Enter");
   await page.waitForSelector("#saved:not([hidden])", { timeout: 24 * 60_000 });
@@ -123,6 +125,8 @@ test("a failed check shows its problems and films one more take", { timeout: 25 
 test("a take whose body left the frame is filmed once more before any check, and the retake is kept", { timeout: 25 * 60_000 }, async () => {
   mock.setScenario("framing");
   const page = await open();
+  await page.click("summary");
+  await page.check("#auto-retry");
   await page.fill("#move", "jumping jacks");
   await page.press("#move", "Enter");
   await page.waitForSelector("#saved:not([hidden])", { timeout: 24 * 60_000 });

@@ -1,33 +1,54 @@
 import { parseArgs } from "node:util";
 import { ensurePoseModel } from "./model.ts";
 import { DEFAULT_MOVE, runMove } from "./pipeline.ts";
+import { ENV_FILE, hasApiKey } from "./files.ts";
 
 const USAGE = `Usage: npm start -- "<move>" [options]
+
+Each run is billed to your xAI key: about $0.71 to $1.20 a run, or about $0.18 with --lite.
+Only one person's motion works: animals, vehicles and groups don't.
 
   --style "<how>"        How it's performed, like "exaggerated, cartoonish"
   --seconds <5-8>        Video length
   --reference            Draw the performer first and animate the picture (image-to-video)
   --lite                 Film with grok-imagine-video-1.5-lite, about a fifth of the price
+  --retry                If the check fails, film one more take (bills a second video). Off by default
   --video <file>         Capture your own MP4 or WebM instead of filming one
   --character <file>     Also put the motion on your own GLB or VRM humanoid
   --in-place             Remove the travel, so the character moves on the spot
-  --loop, --no-loop      Override whether the clip is made to loop`;
+  --loop, --no-loop      Override whether the clip is made to loop
+  --demo                 Run the sample move, "${DEFAULT_MOVE}" (billed like any run)
 
-const { values, positionals } = parseArgs({
-  allowPositionals: true,
-  options: {
-    style: { type: "string" },
-    seconds: { type: "string" },
-    reference: { type: "boolean" },
-    lite: { type: "boolean" },
-    video: { type: "string" },
-    character: { type: "string" },
-    "in-place": { type: "boolean" },
-    loop: { type: "boolean" },
-    "no-loop": { type: "boolean" },
-    help: { type: "boolean", short: "h" },
-  },
-});
+Examples:
+  npm start -- "a zombie walk" --lite
+  npm start -- "my dance" --video ./my-dance.mp4`;
+
+const OPTIONS = {
+  style: { type: "string" },
+  seconds: { type: "string" },
+  reference: { type: "boolean" },
+  lite: { type: "boolean" },
+  retry: { type: "boolean" },
+  video: { type: "string" },
+  character: { type: "string" },
+  "in-place": { type: "boolean" },
+  loop: { type: "boolean" },
+  "no-loop": { type: "boolean" },
+  demo: { type: "boolean" },
+  help: { type: "boolean", short: "h" },
+} as const;
+
+function parse() {
+  try {
+    return parseArgs({ allowPositionals: true, options: OPTIONS });
+  } catch (error) {
+    // parseArgs throws for an unknown flag or a flag missing its value. Say which, without a stack trace.
+    const reason = error instanceof Error ? error.message.split("\n")[0] : String(error);
+    console.error(`${reason.replace(/\. To specify a positional argument.*$/, ".")}\n\n${USAGE}`);
+    process.exit(2);
+  }
+}
+const { values, positionals } = parse();
 if (values.help) {
   console.log(USAGE);
   process.exit();
@@ -38,7 +59,16 @@ if (seconds !== undefined && !(Number.isInteger(seconds) && seconds >= 5 && seco
   console.error("--seconds has to be a whole number from 5 to 8.");
   process.exit(1);
 }
-const move = positionals.join(" ") || DEFAULT_MOVE;
+// No move, no run: a bare `npm start` only prints the usage, so it can never bill a video by accident.
+const move = positionals.join(" ").trim() || (values.demo ? DEFAULT_MOVE : "");
+if (!move) {
+  console.log(USAGE);
+  process.exit();
+}
+if (!hasApiKey()) {
+  console.error(`No XAI_API_KEY is set. Put it in ${ENV_FILE} as XAI_API_KEY=your-key, or export it, then run again.`);
+  process.exit(1);
+}
 console.log(values.video ? `Capturing ${values.video} as "${move}"` : `Move: ${move}`);
 
 let shown = "";
@@ -61,6 +91,8 @@ try {
       character: values.character,
       rootMotion: values["in-place"] ? "in-place" : "root",
       loop: values.loop ? true : values["no-loop"] ? false : undefined,
+      // A second video only when asked for: --retry.
+      retries: values.retry ? 1 : 0,
     },
     {
       step: (step, detail) => console.log(`\n${label(step)}${detail ? ` (${detail})` : ""}`),

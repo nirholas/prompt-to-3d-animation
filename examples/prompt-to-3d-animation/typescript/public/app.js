@@ -92,6 +92,18 @@ $("character").addEventListener("change", async (event) => {
   }
 });
 
+// What the retry would add: one more clip of the same length on the same video model, billed per second
+// (the rates the API billed on 2026-12-19). The plan picks the length when it's left to Grok: 5 to 8 s.
+const PRICE_PER_SECOND = { "grok-imagine-video-1.5": 0.14, "grok-imagine-video-1.5-lite": 0.03 };
+function showRetryCost() {
+  const rate = PRICE_PER_SECOND[/** @type {keyof typeof PRICE_PER_SECOND} */ (value("model"))] ?? 0.14;
+  const seconds = Number(value("seconds"));
+  const extra = seconds ? `about $${(rate * seconds).toFixed(2)} more` : `$${(rate * 5).toFixed(2)} to $${(rate * 8).toFixed(2)} more`;
+  $("retry-cost").textContent = `(films a second video: ${extra})`;
+}
+for (const id of ["model", "seconds"]) $(id).addEventListener("change", showRetryCost);
+showRetryCost();
+
 $("video").addEventListener("change", (event) => {
   const input = /** @type {HTMLInputElement} */ (event.target);
   const file = input.files?.[0] ?? null;
