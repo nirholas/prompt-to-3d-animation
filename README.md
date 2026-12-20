@@ -47,7 +47,8 @@ in [Cost and speed](#cost-and-speed) and [What works and what doesn't](#what-wor
 - **Motion cleanup.** Gap filling, One Euro filtering, foot locking with two-bone IK, floor contact, seamless
   loops and root motion for game engines.
 - **LLM-as-a-judge quality check.** Grok vision scores each body part, names problems such as swapped limbs,
-  jitter or sliding feet, and films one more take with a better prompt if the score is low.
+  jitter or sliding feet, and, if you turn the retry on, films one more take with a better prompt when the
+  score is low.
 - **Bring your own video.** Capture motion from your own clip instead of generating one.
 - **Two ways to run it.** A notebook-style web page that streams each step, or a terminal command that runs the
   same capture in headless Chromium.
@@ -84,7 +85,7 @@ example) stops at the plan too, with Grok's reason and the plan's cost, which is
 3D character play side by side on the right, with the check's score; **Download GLB**, **BVH**, **Video** and
 **Report** appear; and the line under them names the folder the files were saved to,
 `examples/prompt-to-3d-animation/typescript/output/<move>/`. In the terminal, a run ends with
-`Saved to output/<move>/: <move>.glb, <move>.bvh, video.mp4, check.png, report.json`, the kept take's score, and
+`Saved to <full path>/output/<move>/: <move>.glb, <move>.bvh, video.mp4, check.png, report.json`, the kept take's score, and
 `Total cost: $...`. A run takes about 2 to 7 minutes on a CPU, most of it finding the pose in every frame.
 
 To run it from the terminal instead, install headless Chromium once with Playwright. On Linux, add `--with-deps`,
@@ -113,7 +114,7 @@ flowchart LR
     C --> D["Find the pose<br/>MediaPipe Pose Landmarker<br/>Web Workers"]
     D --> E["Clean and retarget<br/>filters, foot locking,<br/>bone rotations"]
     E --> F["Check the match<br/>Grok vision judge"]
-    F -- "score < 60, once" --> C
+    F -- "score < 60, once, if retry is on" --> C
     F --> G["Export<br/>GLB + BVH"]
 ```
 

@@ -58,7 +58,7 @@ npm start -- "a zombie walk" --style "slow and stiff" --lite --in-place
 npm start -- "my dance" --video ./my-dance.mp4 --character ./my-character.vrm
 ```
 
-`npm start` with no move prints the usage and exits without calling the API; `npm start -- --demo` runs the sample move, "a victory dance", which is billed like any run. `--retry` lets a failed check film one more take. A run in the terminal is done when it prints `Saved to output/<move>/: ...` and `Total cost: $...`. `npm start -- --help` lists the options. Both versions save `output/<move>/<move>.glb`, `<move>.bvh`, `video.mp4`, `check.png` (the frames Grok compared), and `report.json`, with each step's settings, what it cost, and the verdict, plus each take's own video. A second run of the same move goes to `output/<move>-2/`, so nothing is overwritten.
+`npm start` with no move prints the usage and exits without calling the API; `npm start -- --demo` runs the sample move, "a victory dance", which is billed like any run. `--retry` lets a failed check film one more take. A run in the terminal is done when it prints `Saved to <full path>/output/<move>/: ...` and `Total cost: $...`. `npm start -- --help` lists the options. Both versions save `output/<move>/<move>.glb`, `<move>.bvh`, `video.mp4`, `check.png` (the frames Grok compared), and `report.json`, with each step's settings, what it cost, and the verdict, plus each take's own video. A second run of the same move goes to `output/<move>-2/`, so nothing is overwritten.
 
 If the check can't run, the animation is still saved, unchecked. If a retry fails, the first take is kept. With the retry on, if the capture refuses the first take because it lost the body ("Pose tracking lost the full body in N% of frames", which happens when the body leaves the picture and also when the pose model can't follow it, as in a flip), that take is filmed once more with the framing rules repeated, before any check is paid for; that uses the run's one retry, and `report.json` says why under `refilmed`.
 
@@ -114,7 +114,7 @@ On 2026-12-19 we also ran a jump, a wave, a squat, a 360° spin and an overhead 
 - **Three-quarter views can over-turn.** On one default-model jump filmed in a three-quarter view, the mannequin turned closer to side-on than the person, and the check failed it (52) for facing; the retake, filmed from the side, passed (72).
 - **The check is still noisy on jumps.** Jump takes scored 38 to 72, some of them when the capture looked right by eye, sometimes because the judge objected to the performance (for example "jumping jacks rather than a jump"), which it's told to ignore.
 
-When Grok does score a take low, the app films one more take with a better prompt.
+When Grok does score a take low and the retry is on, the app films one more take with a better prompt.
 
 ## Tests
 

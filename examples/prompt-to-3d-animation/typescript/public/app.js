@@ -240,6 +240,9 @@ function preview(take) {
   player.src = take.url;
   player.loop = true;
   $("video-empty").hidden = true;
+  // Play and the slider work on the clip alone until the 3D view joins it.
+  playButton.disabled = false;
+  scrub.disabled = false;
   void player.play().catch(() => {});
 }
 
