@@ -56,6 +56,12 @@ test("a full run: the steps appear as cells, the player syncs, and the files dow
   mock.setScenario("pass");
   const page = await open();
   await page.getByRole("button", { name: "a jab-cross" }).click();
+  // While the capture reads the clip, the video panel already plays it, and the filming cell says it's done.
+  await page.waitForSelector(".cell h3:text-is('Find the pose in every frame')");
+  assert.match((await page.getAttribute("#player", "src")) ?? "", /^\/files\/[\w-]+\/take-1\.mp4$/);
+  assert.equal(await page.isHidden("#video-empty"), true);
+  assert.match((await page.locator(".cell .note").allTextContents()).join(" "), /Filmed 6 seconds of video\./);
+  assert.doesNotMatch((await page.locator(".cell .note").allTextContents()).join(" "), /Rendering/);
   await page.waitForSelector("#saved:not([hidden])", { timeout: 18 * 60_000 });
   const steps = await cells(page);
   assert.deepEqual(

@@ -104,6 +104,19 @@ function showRetryCost() {
 for (const id of ["model", "seconds"]) $(id).addEventListener("change", showRetryCost);
 showRetryCost();
 
+// The log follows the step that's running, unless the reader has scrolled up to look at an earlier one.
+let stick = true;
+log.addEventListener("scroll", () => {
+  stick = log.scrollTop + log.clientHeight >= log.scrollHeight - 48;
+});
+new MutationObserver(() => {
+  if (stick) log.scrollTop = log.scrollHeight;
+}).observe(log, { childList: true, subtree: true, characterData: true });
+// A picture (the frames Grok compares) grows its cell when it loads, after the mutation above.
+log.addEventListener("load", () => {
+  if (stick) log.scrollTop = log.scrollHeight;
+}, true);
+
 $("video").addEventListener("change", (event) => {
   const input = /** @type {HTMLInputElement} */ (event.target);
   const file = input.files?.[0] ?? null;
@@ -165,6 +178,7 @@ async function start() {
       const params = new URLSearchParams({ move, style, seconds: value("seconds"), mode: value("mode"), model: value("model") });
       take = await stream(api("/api/run", Object.fromEntries(params)), signal);
     }
+    preview(take);
     const autoRetry = /** @type {HTMLInputElement} */ ($("auto-retry")).checked;
     let first;
     try {
@@ -187,6 +201,7 @@ async function start() {
     if (!last.passed && last.canRetry && autoRetry) {
       try {
         const next = await stream(api("/api/retry", { run: take.run }), signal);
+        preview(next);
         takes.push(await processTake(next, signal));
       } catch (error) {
         if (signal.aborted) throw error;
@@ -213,6 +228,19 @@ async function start() {
   }
 }
 
+/**
+ * Plays the filmed (or uploaded) clip in the video panel while the capture reads it, so the panel isn't
+ * blank for the minutes the capture takes. The 3D view joins it when the motion is ready.
+ * @param {{ url: string, name: string }} take
+ */
+function preview(take) {
+  $("title").textContent = take.name;
+  player.src = take.url;
+  player.loop = true;
+  $("video-empty").hidden = true;
+  void player.play().catch(() => {});
+}
+
 function stop() {
   running?.abort(new DOMException("Stopped", "AbortError"));
   running = null;
@@ -236,6 +264,8 @@ function stream(url, signal) {
     let cell = null;
     /** @type {HTMLElement | null} */
     let thought = null;
+    /** @type {HTMLElement | null} */
+    let rendering = null;
     const close = () => source.close();
     signal.addEventListener("abort", () => {
       close();
@@ -265,7 +295,8 @@ function stream(url, signal) {
     on("started", ({ seconds }) => {
       if (!cell) return;
       status(cell, "Rendering");
-      append(cell, "p", "note", `Rendering ${seconds} seconds of video.`);
+      rendering = append(cell, "p", "note", `Rendering ${seconds} seconds of video.`);
+      rendering.dataset.seconds = String(seconds);
       append(cell, "div", "bar", "<i></i>");
     });
     on("progress", ({ percent }) => {
@@ -282,6 +313,7 @@ function stream(url, signal) {
       // The video is ready, whatever the last progress report said.
       const bar = /** @type {HTMLElement | null} */ (cell?.querySelector(".bar > i") ?? null);
       if (bar) bar.style.width = "100%";
+      if (rendering) rendering.textContent = `Filmed ${rendering.dataset.seconds} seconds of video.`;
       if (cell) finishCell(cell, "Done");
       close();
       resolve(data);
@@ -464,6 +496,7 @@ function reset() {
   for (const url of blobs) URL.revokeObjectURL(url);
   blobs = [];
   cells = 0;
+  stick = true;
   log.replaceChildren();
   viewer.clear();
   player.removeAttribute("src");
