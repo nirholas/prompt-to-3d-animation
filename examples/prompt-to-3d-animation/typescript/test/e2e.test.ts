@@ -137,10 +137,10 @@ test("a take whose body left the frame is filmed once more before any check, and
   await page.press("#move", "Enter");
   await page.waitForSelector("#saved:not([hidden])", { timeout: 24 * 60_000 });
   const steps = await cells(page);
-  assert.match(steps.find((c) => c.state.includes("failed"))?.error ?? "", /No full body found in \d+% of frames/);
+  assert.match(steps.find((c) => c.state.includes("failed"))?.error ?? "", /Pose tracking lost the full body in \d+% of frames/);
   assert.ok(steps.some((c) => c.title === "Film take 2"));
   assert.ok(steps.some((c) => c.title === "Check take 2" && c.status === "82/100"));
-  assert.match((await page.locator(".cell .note, .note").allTextContents()).join(" "), /left the frame, so Grok Imagine films one more take/);
+  assert.match((await page.locator(".cell .note, .note").allTextContents()).join(" "), /lost the body in too many frames, so Grok Imagine films one more take/);
   const videos = mock.state.requests.filter((r) => r.path === "/v1/videos/generations");
   assert.equal(videos.length, 2);
   assert.match(videos[1].body.prompt, /even at the highest point of the move/);
@@ -229,7 +229,7 @@ test("your own video with nobody in it fails at the capture with a clear message
   await page.click("#go");
   await page.waitForSelector(".cell.failed .error", { timeout: 9 * 60_000 });
   const failed = (await cells(page)).find((c) => c.state.includes("failed"));
-  assert.match(failed?.error ?? "", /No full body found in \d+% of frames/);
+  assert.match(failed?.error ?? "", /Pose tracking lost the full body in \d+% of frames/);
   await page.close();
 });
 

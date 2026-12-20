@@ -81,7 +81,7 @@ Then list every problem you see. Use one of these kinds:
 - jitter: the measured noise is high, or limbs jump between moments.
 - sliding_feet: the measured foot slide is high, or a planted foot moves.
 - floor: the mannequin floats above or sinks into the floor.
-- cropped: part of the person is outside the video frame, so that part can't be captured.
+- cropped: in the video frames you can see part of the person outside the picture, so that part can't be captured. Don't infer it from the measured share alone.
 - other: anything else.
 
 Give an overall score from 0 to 100. A clip a game developer could use as is scores 80 or more. Below ${PASS_SCORE}, it needs a new video.
@@ -195,7 +195,7 @@ export async function judgeMotion(
 ): Promise<{ verdict: Verdict; cost: Cost }> {
   const numbers = [
     `The move asked for: ${move}.`,
-    `Measured on the whole clip: the full body was in view in ${Math.round(measured.fullBody * 100)}% of frames,`,
+    `Measured on the whole clip: the pose model tracked the full body in ${Math.round(measured.fullBody * 100)}% of frames (a lower share means it lost the body, which happens when the body leaves the picture but also when it's upside down or blurred while still in view, so judge cropping only from the video frames),`,
     `frame-to-frame noise in the joint rotations is ${measured.noiseDegPerSecond.toFixed(0)} degrees a second (under 15 is smooth, over 30 is shaky),`,
     `and planted feet slide ${measured.footSlideAfterCm.toFixed(2)} cm a frame (under 0.5 is clean).`,
   ].join(" ");
@@ -267,7 +267,7 @@ export function shouldRefilm(verdict: Verdict): boolean {
 
 // The plan for a retry: the judge's prompt when it wrote one, otherwise the old prompt with the framing
 // rules repeated. (The judge's problem notes describe the mannequin, so they don't go to the video model.)
-// With no verdict, the take couldn't be captured because the body left the frame (see isFramingError).
+// With no verdict, the take couldn't be captured because pose tracking lost the body (see isFramingError).
 export function retryPlan(plan: ShotPlan, verdict: Verdict | null): ShotPlan {
   const prompt =
     verdict?.retry_prompt.trim() ||
@@ -275,11 +275,14 @@ export function retryPlan(plan: ShotPlan, verdict: Verdict | null): ShotPlan {
   return { ...plan, prompt: prompt.slice(0, 2000) };
 }
 
-// The capture refuses a clip when the whole body isn't in frame in enough frames (public/motion/solve.js).
+// The capture's message when it refuses a clip (public/motion/solve.js), and the one it gave before 2026-12-20.
+export const FRAMING_ERROR = /^(?:Pose tracking lost the full body|No full body found) in \d+% of frames/;
+
+// The capture refuses a clip when the whole body isn't tracked in enough frames (public/motion/solve.js).
 // On a filmed take that's the video's fault, as when Grok Imagine frames a jump so the head leaves the top
 // of the picture, so it gets the one retake a failed check would get, before any check is paid for.
 export function isFramingError(error: unknown): boolean {
-  return /^No full body found in \d+% of frames/.test(error instanceof Error ? error.message : String(error));
+  return FRAMING_ERROR.test(error instanceof Error ? error.message : String(error));
 }
 
 // videos.wait() polls until the video is done but doesn't say how far along it is, so this polls

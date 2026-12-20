@@ -5,7 +5,7 @@ import { TRACK_DEFAULTS, prepareTrack } from "./landmarks.js";
 import { findStage, retarget } from "./retarget.js";
 import { describeRig, resetPose } from "./rig.js";
 
-/** Below this share of frames with a full body in view, the capture is reported as failed. */
+/** Below this share of frames with the full body tracked, the capture is reported as failed. */
 export const MIN_FULL_BODY = 0.6;
 
 /**
@@ -44,7 +44,9 @@ export function solveMotion(capture, model, options = {}) {
   const fullBody = share(track.fullBody);
   if (fullBody < MIN_FULL_BODY) {
     const missing = Math.round((1 - fullBody) * 100);
-    throw new CaptureError(`No full body found in ${missing}% of frames. The whole body, head to feet, has to stay in view.`, { fullBody, found: share(track.found) });
+    // The share says what the pose model found, not why: a body that leaves the picture and one the model
+    // loses while it's still in view (upside down in a flip, blurred, or hidden) look the same here.
+    throw new CaptureError(`Pose tracking lost the full body in ${missing}% of frames: part of the body left the picture, or the pose model couldn't follow it (as in a flip). The whole body, head to feet, has to stay in view and upright enough to track.`, { fullBody, found: share(track.found) });
   }
   const rig = options.rig ?? describeRig(model, { vrmHumanBones: options.vrmHumanBones });
   resetPose(rig);

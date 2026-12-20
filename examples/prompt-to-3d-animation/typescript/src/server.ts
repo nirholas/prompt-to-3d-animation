@@ -135,7 +135,7 @@ async function startRun(params: URLSearchParams, res: ServerResponse, stream: bo
 }
 
 // Films the next take of a run whose check failed, or (framing=<the capture's message>) of a run whose take
-// the page couldn't capture because the body left the frame, before any check was paid for. Either way it's
+// the page couldn't capture because pose tracking lost the body, before any check was paid for. Either way it's
 // the same single retry: the server keeps count, so the page can't ask for more.
 async function retry(params: URLSearchParams, res: ServerResponse, stream: boolean): Promise<void> {
   const run = runs.get(params.get("run") ?? "");

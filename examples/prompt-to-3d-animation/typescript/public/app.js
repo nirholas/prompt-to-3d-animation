@@ -184,15 +184,17 @@ async function start() {
     try {
       first = await processTake(take, signal);
     } catch (error) {
-      // A filmed take the capture refuses because the body left the frame is the video's fault, so it
+      // A filmed take the capture refuses because it lost the body is usually the video's fault, so it
       // gets the run's one retry, before any check is paid for. If the retake fails too, the run fails.
       const framing = messageOf(error);
-      if (signal.aborted || ownVideo || !autoRetry || !/^No full body found in \d+% of frames/.test(framing)) throw error;
+      if (signal.aborted || ownVideo || !autoRetry || !/^(?:Pose tracking lost the full body|No full body found) in \d+% of frames/.test(framing)) throw error;
       const note = document.createElement("p");
       note.className = "note";
-      note.textContent = "The person left the frame, so Grok Imagine films one more take.";
+      note.textContent = "Pose tracking lost the body in too many frames, so Grok Imagine films one more take.";
       log.append(note);
-      first = await processTake(await stream(api("/api/retry", { run: take.run, framing }), signal), signal);
+      const retake = await stream(api("/api/retry", { run: take.run, framing }), signal);
+      preview(retake);
+      first = await processTake(retake, signal);
     }
     const takes = [first];
     // One retry at most, and only when the check says a new video would help. If the retry fails, the
@@ -380,7 +382,7 @@ async function processTake(take, signal) {
         } else if (step === "solve" && detail && motionCell) {
           const r = detail;
           append(motionCell, "div", "stats", [
-            stat("Full body in view", `${Math.round(r.fullBody * 100)}%`),
+            stat("Full body tracked", `${Math.round(r.fullBody * 100)}%`),
             stat("Noise", `${r.noiseDegPerSecond.toFixed(0)}°/s`),
             stat("Foot slide", `${r.footSlideBeforeCm.toFixed(2)} → ${r.footSlideAfterCm.toFixed(2)} cm`),
             stat("Planted frames", String(r.plantedFrames)),

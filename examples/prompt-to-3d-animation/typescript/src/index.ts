@@ -122,9 +122,9 @@ try {
   console.log(`\nSaved to ${run.dir}/: ${run.files.join(", ")}`);
   if (best) {
     const score = best.verdict ? `${best.verdict.score}/100` : "not checked";
-    console.log(`Kept take ${best.take}: ${score}, ${Math.round(best.motion.fullBody * 100)}% of frames with a full body, noise ${best.motion.noiseDegPerSecond.toFixed(0)}°/s, foot slide ${best.motion.footSlideAfterCm.toFixed(2)} cm/frame.`);
+    console.log(`Kept take ${best.take}: ${score}, full body tracked in ${Math.round(best.motion.fullBody * 100)}% of frames, noise ${best.motion.noiseDegPerSecond.toFixed(0)}°/s, foot slide ${best.motion.footSlideAfterCm.toFixed(2)} cm/frame.`);
     if (best.checkError) console.log(`The check couldn't run (${best.checkError}), so the animation is saved unchecked.`);
-    else if (!best.passed) console.log("It didn't pass the check. The problems are listed above and in report.json.");
+    else if (!best.passed) console.log(`It didn't pass the check. The problems are listed above and in report.json.${values.retry || values.video ? "" : " With --retry, a failed check films one more take (a second video, billed)."}`);
     if (run.retryError) console.log(`The retry failed (${run.retryError}), so take ${best.take} is kept.`);
     if (run.refilmed) console.log(`Take 1 couldn't be captured (${run.refilmed}), so it was filmed again.`);
   }
@@ -149,7 +149,7 @@ function label(step: string): string {
       check: "Checking the animation against the video with Grok",
       "check failed": "The check failed",
       "retry failed": "The retry failed",
-      refilm: "The person left the frame, so Grok Imagine films one more take",
+      refilm: "Pose tracking lost the body in too many frames, so Grok Imagine films one more take",
     }[step] ?? step
   );
 }

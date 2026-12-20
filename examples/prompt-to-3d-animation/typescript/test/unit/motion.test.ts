@@ -55,7 +55,7 @@ test("frames with no body are counted, and a mostly empty clip fails with a clea
   capture.frames.forEach((frame, i) => {
     if (i % 5 !== 0) Object.assign(frame, { image: null, world: null });
   });
-  assert.throws(() => solveMotion(capture, createMannequin(), {}), (error: Error) => error instanceof CaptureError && /No full body found in 80% of frames/.test(error.message));
+  assert.throws(() => solveMotion(capture, createMannequin(), {}), (error: Error) => error instanceof CaptureError && /Pose tracking lost the full body in 80% of frames/.test(error.message));
 });
 
 // A walk-like motion: the left foot planted while the body drifts, so it slides unless locked.
