@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { JUDGE_PROMPT, PLAN_PROMPT, betterVerdict, passes } from "../../src/animation.ts";
+import { JUDGE_PROMPT, PLAN_PROMPT, betterVerdict, isFramingError, passes, retryPlan } from "../../src/animation.ts";
 import { checkVerdict } from "../../src/schemas.ts";
-import { verdict as mockVerdict } from "../mock-grok.ts";
+import { PLAN, verdict as mockVerdict } from "../mock-grok.ts";
 
 // The mock's verdicts, read through the same schema check as the API's.
 const verdict = (...args: Parameters<typeof mockVerdict>) => checkVerdict(mockVerdict(...args));
@@ -16,6 +16,20 @@ test("betterVerdict prefers a passing verdict, then the higher score", () => {
   assert.equal(betterVerdict(good, swapped), good);
   assert.equal(betterVerdict(low, verdict(58)).score, 58);
   assert.equal(betterVerdict(verdict(82), verdict(70)).score, 82);
+});
+
+test("a take the capture refused for framing is retried with the framing rules repeated", () => {
+  assert.equal(isFramingError(new Error("No full body found in 74% of frames. The whole body, head to feet, has to stay in view.")), true);
+  assert.equal(isFramingError("No full body found in 100% of frames."), true);
+  assert.equal(isFramingError(new Error("Grok Imagine wouldn't make this video: no")), false);
+  assert.equal(isFramingError(new Error("The video failed: No full body found in 3% of frames")), false, "only the capture's own message");
+  const plan = { ...PLAN, view: "front" as const };
+  const again = retryPlan(plan, null);
+  assert.ok(again.prompt.startsWith(plan.prompt));
+  assert.match(again.prompt, /even at the highest point of the move/);
+  assert.match(again.prompt, /never follows the person/);
+  // A judge's own prompt still wins when it wrote one.
+  assert.equal(retryPlan(plan, verdict(40, [], "A new prompt.")).prompt, "A new prompt.");
 });
 
 // Measured live on 2026-12-19: on a correct front-view wave, the old judge prompt scored 52, 90 and 42 (once

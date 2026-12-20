@@ -262,11 +262,19 @@ export function shouldRefilm(verdict: Verdict): boolean {
 
 // The plan for a retry: the judge's prompt when it wrote one, otherwise the old prompt with the framing
 // rules repeated. (The judge's problem notes describe the mannequin, so they don't go to the video model.)
-export function retryPlan(plan: ShotPlan, verdict: Verdict): ShotPlan {
+// With no verdict, the take couldn't be captured because the body left the frame (see isFramingError).
+export function retryPlan(plan: ShotPlan, verdict: Verdict | null): ShotPlan {
   const prompt =
-    verdict.retry_prompt.trim() ||
-    `${plan.prompt}\nKeep the whole body in frame from head to feet the entire time, with clear space around it, and keep every arm and leg in view of the camera.`;
+    verdict?.retry_prompt.trim() ||
+    `${plan.prompt}\nKeep the whole body in frame from head to feet the entire time, even at the highest point of the move, with clear space around it, and keep every arm and leg in view of the camera. The camera stays locked off and never follows the person.`;
   return { ...plan, prompt: prompt.slice(0, 2000) };
+}
+
+// The capture refuses a clip when the whole body isn't in frame in enough frames (public/motion/solve.js).
+// On a filmed take that's the video's fault, as when Grok Imagine frames a jump so the head leaves the top
+// of the picture, so it gets the one retake a failed check would get, before any check is paid for.
+export function isFramingError(error: unknown): boolean {
+  return /^No full body found in \d+% of frames/.test(error instanceof Error ? error.message : String(error));
 }
 
 // videos.wait() polls until the video is done but doesn't say how far along it is, so this polls
