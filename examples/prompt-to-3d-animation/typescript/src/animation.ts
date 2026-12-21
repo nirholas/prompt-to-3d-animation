@@ -47,7 +47,8 @@ export type FilmEvents = {
 export const PLAN_PROMPT = `You plan short videos for motion capture. A pose model will track one person in the video frame by frame and copy the motion onto a 3D character, so the video has to make the body easy to see.
 
 Write the prompt for a video model. It must ask for:
-- Exactly one person, with the whole body in frame from the top of the head to the feet the entire time, filling about two thirds of the frame's height, with a little room above the head and below the feet. Nobody is cut off by the frame and nobody leaves it. A small, distant figure is hard to track. If the move leaves the ground or reaches up, like a jump or arms overhead, frame it for the highest point: the head and raised hands stay in frame at the top of the jump, with clear room above them.
+- Exactly one person, with the whole body in frame from the top of the head to the feet the entire time, filling about two thirds of the frame's height, with a little room above the head and below the feet. Nobody is cut off by the frame and nobody leaves it. A small, distant figure is hard to track. If the move leaves the ground or reaches up, like a jump or arms overhead, frame it for the highest point: the head and raised hands stay in frame at the top of the jump, with clear room above them. For a flip or a high jump, the person standing fills only about half of the frame's height, so the feet stay in frame when they pass overhead. Spell a flip out so the video model does a real one: one full turn in the air with the knees tucked, always turning the same way, the hands never touching the floor, landing on both feet where it took off.
+- Nobody else, even when the move is usually done with or against someone. Video models like to add an opponent to a punch and a partner to a dance step. For a fight move, say the person is alone, shadowboxing at empty air, with no opponent and no second person anywhere in the frame. For a partner dance, say the person dances the steps alone.
 - A static, locked-off shot from about waist height: no pan, tilt, zoom, cut, shake, or slow motion. The view never follows the person, even when they jump. Don't mention a tripod or a camera as things in the scene: the video model can draw them in.
 - A plain, empty, evenly lit studio with a light, plain floor and wall, and nothing else in the scene unless the move needs it, like a chair to sit on.
 - Fitted clothes in solid colors that contrast with the background and with each other (for example a dark top and light trousers), sleeves and trousers that don't hide the elbows and knees, bare feet or plain shoes.
@@ -196,7 +197,7 @@ export async function judgeMotion(
   const numbers = [
     `The move asked for: ${move}.`,
     `Measured on the whole clip: the pose model tracked the full body in ${Math.round(measured.fullBody * 100)}% of frames (a lower share means it lost the body, which happens when the body leaves the picture but also when it's upside down or blurred while still in view, so judge cropping only from the video frames),`,
-    `frame-to-frame noise in the joint rotations is ${measured.noiseDegPerSecond.toFixed(0)} degrees a second (under 15 is smooth, over 30 is shaky),`,
+    `frame-to-frame noise in the joint rotations is ${measured.noiseDegPerSecond.toFixed(0)} degrees a second (under 10 is smooth, over 25 is shaky),`,
     `and planted feet slide ${measured.footSlideAfterCm.toFixed(2)} cm a frame (under 0.5 is clean).`,
   ].join(" ");
   const response = await client().responses.create(

@@ -4,7 +4,7 @@ import { Quaternion, Vector3 } from "three";
 // @ts-ignore The motion code is plain JavaScript shared with the page.
 import { findContacts, footSlide, jitter, lockFeet, loopMotion, solePoints, trackFeet } from "../../public/motion/cleanup.js";
 // @ts-ignore
-import { LANDMARK as L, prepareTrack, wholeBodyInFrame } from "../../public/motion/landmarks.js";
+import { LANDMARK as L, fixTurns, prepareTrack, wholeBodyInFrame } from "../../public/motion/landmarks.js";
 // @ts-ignore
 import { createMannequin } from "../../public/motion/mannequin.js";
 // @ts-ignore
@@ -322,4 +322,70 @@ test("in place on the user's own character, the GLB's hips stay centered over th
   // Was: in-place output sat 0.22 m to one side on a Mixamo character, where the person started.
   assert.ok(Math.abs(mean(xs)) < 0.05 && Math.abs(mean(zs)) < 0.05, `hips at x ${mean(xs).toFixed(3)} m, z ${mean(zs).toFixed(3)} m`);
   assert.ok(Math.max(...xs) - Math.min(...xs) < 0.1);
+});
+
+// What the pose model reports when it has the body back to front: every left joint named right, and depth mirrored.
+function backToFront(frame: { image: number[][]; world: number[][] }) {
+  const partner = (j: number) => (j === 0 ? 0 : j <= 3 ? j + 3 : j <= 6 ? j - 3 : j % 2 ? j + 1 : j - 1);
+  return { ...frame, image: frame.image.map((_, j) => frame.image[partner(j)]), world: frame.world.map((_, j) => frame.world[partner(j)].map((v, axis) => (axis === 2 ? -v : v))) };
+}
+
+// Seen live on 2026-12-21: in a star jump with hair over the face, 6 of 121 frames came out back to front, so the
+// character spun round in the air and back.
+test("frames the pose model has back to front are turned round, and a real turn is left alone", () => {
+  const body = createMannequin();
+  const frames = Array.from({ length: 40 }, (_, i) => {
+    pose(body, { LeftUpperArm: [0, 0, 40 - i], RightUpperArm: [0, 0, 60] });
+    return landmarks(body).map((p) => p.clone().add(new Vector3(0, -1, -4)));
+  });
+  const good = captureOf(frames);
+  const bad = structuredClone(good);
+  for (const i of [12, 20, 21, 25]) bad.frames[i] = backToFront(bad.frames[i]) as (typeof bad.frames)[number];
+  const fixed = fixTurns(bad.frames);
+  assert.equal(fixed.turned, 4);
+  assert.deepEqual(fixed.frames.map((f: { image: number[][] }) => f.image), good.frames.map((f) => f.image));
+  assert.equal(solveMotion(bad, createMannequin(), {}).report.turnedFrames, 4);
+
+  // A full spin in about half a second: the body really does face away for half of it.
+  const spin = captureOf(
+    Array.from({ length: 16 }, (_, i) => {
+      pose(body, { LeftUpperArm: [0, 0, -60], RightUpperArm: [0, 0, 30] });
+      return landmarks(body).map((p) => p.clone().applyAxisAngle(new Vector3(0, 1, 0), (i / 16) * 2 * Math.PI).add(new Vector3(0, -1, -4)));
+    }),
+  );
+  assert.equal(fixTurns(spin.frames).turned, 0);
+});
+
+test("across and up come from the picture, and depth from the world landmarks", () => {
+  const body = createMannequin();
+  pose(body, { RightUpperArm: [0, 60, 0] });
+  const frames = Array.from({ length: 10 }, () => landmarks(body).map((p) => p.clone().add(new Vector3(0.3, -1, -4))));
+  const capture = captureOf(frames);
+  // The world landmarks have the hand 20 cm too high, as they do on real clips.
+  for (const frame of capture.frames) frame.world[L.leftWrist][1] -= 0.2;
+  const track = prepareTrack(capture);
+  const hip = frames[5][L.leftHip].clone().add(frames[5][L.rightHip]).multiplyScalar(0.5);
+  for (const j of [L.leftWrist, L.rightWrist, L.nose, L.leftAnkle]) {
+    const truth = frames[5][j].clone().sub(hip);
+    assert.ok(track.joints[5][j].distanceTo(truth) < 0.03, `joint ${j}: ${track.joints[5][j].toArray()} vs ${truth.toArray()}`);
+  }
+});
+
+test("a pinned foot eases in and out of its plant instead of snapping", () => {
+  const body = createMannequin();
+  // The left foot lands, stays down while the body moves on, and lifts.
+  const frames = Array.from({ length: 48 }, (_, i) => {
+    const swing = i < 16 ? 16 - i : i > 32 ? i - 32 : 0;
+    pose(body, { LeftUpperLeg: [-10 - swing * 3, 0, 0], LeftLowerLeg: [8 + swing * 5, 0, 0], RightUpperLeg: [-10, 0, 0], RightLowerLeg: [12, 0, 0] }, new Vector3(0, 0.93, 0));
+    return landmarks(body).map((p) => p.clone().add(new Vector3(0, 0, i * 0.01)));
+  });
+  const model = createMannequin();
+  const rig = describeRig(model);
+  const motion = retarget(trackFrom(frames, 24), rig, LEVEL);
+  const { contacts } = lockFeet(motion, rig, model);
+  assert.ok(contacts.left.some(Boolean) && !contacts.left.every(Boolean), `the foot lands and lifts: ${contacts.left.map(Number).join("")}`);
+  const shin = motion.rotations[motion.bones.indexOf(rig.bones.leftLowerLeg)];
+  let snap = 0;
+  for (let i = 1; i < motion.n; i++) snap = Math.max(snap, new Quaternion().fromArray(shin, i * 4 - 4).angleTo(new Quaternion().fromArray(shin, i * 4)));
+  assert.ok((snap * 180) / Math.PI < 12, `the shin jumps ${((snap * 180) / Math.PI).toFixed(1)}° in a frame`);
 });
