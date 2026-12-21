@@ -106,8 +106,8 @@ try {
         if (line !== shown) process.stdout.write(`\r${(shown = line)}`);
         if (done === total) process.stdout.write("\n");
       },
-      verdict: (verdict, take) => {
-        console.log(`  Take ${take}: ${verdict.score}/100. ${verdict.summary}`);
+      verdict: (verdict, take, looks) => {
+        console.log(`  Take ${take}: ${verdict.score}/100 (the middle of ${looks.length} looks: ${looks.join(", ")}). ${verdict.summary}`);
         for (const part of verdict.parts) console.log(`    ${part.part.padEnd(9)} ${part.score}/10  ${part.note}`);
         for (const problem of verdict.problems) console.log(`    ! ${problem.kind} (${problem.part}): ${problem.detail}`);
       },

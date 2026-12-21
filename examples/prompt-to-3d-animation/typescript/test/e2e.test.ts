@@ -122,8 +122,8 @@ test("a failed check shows its problems and films one more take", { timeout: 25 
   assert.ok(steps.some((c) => c.title === "Film take 2"));
   assert.ok(steps.some((c) => c.title === "Check take 2" && c.status === "82/100"));
   assert.match(await page.textContent(".cell .problems") ?? "", /cropped/);
-  // Take 1 failed both looks, and the page says it was judged twice.
-  assert.match((await page.locator(".cell .note").allTextContents()).join(" "), /judged it a second time/);
+  // The page shows every look's score.
+  assert.match((await page.locator(".cell .note").allTextContents()).join(" "), /looked 3 times and scored it 45, 45 and 45/);
   assert.match(await page.textContent("#verdict") ?? "", /82/);
   await page.close();
 });
@@ -144,7 +144,7 @@ test("a take whose body left the frame is filmed once more before any check, and
   const videos = mock.state.requests.filter((r) => r.path === "/v1/videos/generations");
   assert.equal(videos.length, 2);
   assert.match(videos[1].body.prompt, /even at the highest point of the move/);
-  assert.equal(mock.state.requests.filter((r) => r.body?.text?.format?.name === "capture_verdict").length, 1, "only take 2 was checked");
+  assert.equal(mock.state.requests.filter((r) => r.body?.text?.format?.name === "capture_verdict").length, 3, "only take 2 was checked");
   await page.close();
 });
 

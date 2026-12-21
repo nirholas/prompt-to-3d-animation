@@ -69,7 +69,7 @@ export const JUDGE_PROMPT = `You check motion capture. The image shows moments f
 
 The mannequin's left arm and leg are blue and its right arm and leg are orange. The dark band on its head is its face. Each mannequin is rendered from the video's own camera and neither picture is mirrored, so in a correct capture every limb is on the same side of its picture as the person's matching limb: if the person lifts the arm on the left of the picture, the mannequin lifts the arm on the left of its picture. Compare limbs by where they are in the picture rather than by naming the person's left and right, which is easy to get backwards when someone faces the camera.
 
-Over each mannequin the label says which of its sides is nearer the camera, measured in the 3D scene ("right side nearer", "left side nearer", "facing the camera", or "back to the camera"). Use it to tell the person's left from right too, because in a side view you can't tell them apart by color: the limbs on the near side are drawn in front of the body, and the far-side limbs are partly hidden behind it. Compare near with near and far with far. Call limbs swapped only when the mannequin moves the limb on the other side of the picture from the person's (or, in a side view, the near limb where the person moves the far one).
+Over each mannequin the label says which of its sides is nearer the camera, measured in the 3D scene ("right side nearer" and "left side nearer" for a side view, "facing the camera", "back to the camera", or "at an angle" for a three-quarter view). Use it to tell the person's left from right too, because in a side view you can't tell them apart by color: the limbs on the near side are drawn in front of the body, and the far-side limbs are partly hidden behind it. Compare near with near and far with far. Call limbs swapped only when the mannequin moves the limb on the other side of the picture from the person's (or, in a side view, the near limb where the person moves the far one).
 
 You're judging the capture, not the performance: score how faithfully the mannequin copies what the person in the video does. Don't mark anything down because of how the person performed the move, for example which hand threw a punch or whether the move was done right; the mannequin should copy the video either way. If the video doesn't show the move asked for, say so in the summary, but it doesn't lower the score.
 
@@ -231,32 +231,33 @@ export function passes(verdict: Verdict): boolean {
   return verdict.score >= PASS_SCORE && !verdict.problems.some((p) => p.kind === "swapped_limbs" || p.kind === "wrong_facing");
 }
 
-// Judges a take, with a second opinion when the first verdict fails. Judging the same sheet twice can
-// disagree (measured live: 52 with "swapped limbs", then 74, on one take seen from the side), and a failed
-// check pays for a new video, so a failed check is judged again, about a cent, and the better verdict
-// counts. If the second look errors, the first verdict stands.
+// How many times Grok judges each take. Looking at the same picture twice can disagree: over five looks
+// each at good captures, about one in five was far off (18 where the others said 68 to 84, or "swapped limbs"
+// where nothing was swapped). The middle of three looks isn't moved by one stray, in either direction, and
+// the looks run at once, so they cost about two cents more and no extra time.
+export const LOOKS = 3;
+
+// Judges a take several times and keeps the middle verdict. `looks` has every look's score, lowest first.
+// A look that errors is left out; if they all do, the check fails with the first error.
 export async function checkTake(
   sheet: Blob,
   move: string,
   measured: { fullBody: number; noiseDegPerSecond: number; footSlideAfterCm: number },
   signal?: AbortSignal,
   on: { cost?: (cost: Cost) => void } = {},
-): Promise<{ verdict: Verdict; secondOpinion: boolean }> {
-  const first = await judgeMotion(sheet, move, measured, signal, on);
-  if (passes(first.verdict)) return { verdict: first.verdict, secondOpinion: false };
-  try {
-    const again = await judgeMotion(sheet, move, measured, signal, on);
-    return { verdict: betterVerdict(first.verdict, again.verdict), secondOpinion: true };
-  } catch (error) {
-    if (signal?.aborted) throw error;
-    return { verdict: first.verdict, secondOpinion: true };
-  }
+): Promise<{ verdict: Verdict; looks: number[] }> {
+  const looks = await Promise.allSettled(Array.from({ length: LOOKS }, () => judgeMotion(sheet, move, measured, signal, on)));
+  signal?.throwIfAborted();
+  const verdicts = looks.flatMap((look) => (look.status === "fulfilled" ? [look.value.verdict] : []));
+  if (!verdicts.length) throw (looks[0] as PromiseRejectedResult).reason;
+  return { verdict: middleVerdict(verdicts), looks: verdicts.map((v) => v.score).sort((a, b) => a - b) };
 }
 
-// The better of two verdicts on the same take: one that passes over one that doesn't, then the higher score.
-export function betterVerdict(a: Verdict, b: Verdict): Verdict {
-  if (passes(a) !== passes(b)) return passes(a) ? a : b;
-  return b.score > a.score ? b : a;
+// The middle of several verdicts on one take, with every one that fails ranked below every one that passes,
+// so whether the take passes is a majority vote. Of two, it's the better.
+export function middleVerdict(verdicts: Verdict[]): Verdict {
+  const ranked = [...verdicts].sort((a, b) => Number(passes(a)) - Number(passes(b)) || a.score - b.score);
+  return ranked[Math.floor(ranked.length / 2)];
 }
 
 // A new video only helps when the video was the problem: a low score, which is when the judge writes a

@@ -46,14 +46,16 @@ export const FULL_BODY = [L.leftShoulder, L.rightShoulder, L.leftHip, L.rightHip
 const SCALE_JOINTS = [L.leftShoulder, L.rightShoulder, L.leftElbow, L.rightElbow, L.leftHip, L.rightHip, L.leftKnee, L.rightKnee, L.leftAnkle, L.rightAnkle];
 
 /**
- * Settings for cleaning up the track. The filter settings were tuned on the feasibility clips: see the
- * ledger for the numbers.
+ * Settings for cleaning up the track. The filter settings were tuned on the feasibility clips
+ * and on Grok Imagine clips.
  */
 export const TRACK_DEFAULTS = {
   /** Vertical field of view assumed for the camera, in degrees. Only the hip's distance depends on it. */
   vfov: 40,
   /** Take across and up from the picture and only depth from the world landmarks. False uses the world ones alone. */
   fromPicture: true,
+  /** Undo the extra turn the model gives the shoulders in a three-quarter view (see evenShoulders). */
+  evenShoulders: true,
   /** A landmark the model is less sure of than this counts as missing. */
   minVisibility: 0.3,
   /** Gaps up to this long, in seconds, are filled in. Longer ones are left as they are. */
@@ -201,7 +203,51 @@ export function prepareTrack(capture, settings = {}) {
     joints.push(pose);
     root.push(new Vector3(((sx[i] - 0.5) * aspect * d[i]) / f, (-(sy[i] - 0.5) * d[i]) / f, -d[i]));
   }
+  if (options.evenShoulders) evenShoulders(joints, found);
   return { fps, n, aspect, vfov: options.vfov, joints, root, found, fullBody, valid, turned };
+}
+
+/** Shoulder width as a share of the torso's length, for a clip that never shows it: 0.62 to 0.70 in front views. */
+const SHOULDER_WIDTH = 0.67;
+/** The most the depth between the shoulders is scaled down. It was 1.4 to 1.5 times too deep in the clip that showed it best. */
+const MAX_SHOULDER_DEPTH = 1.6;
+const LEFT_ARM = [11, 13, 15, 17, 19, 21];
+const RIGHT_ARM = [12, 14, 16, 18, 20, 22];
+
+/**
+ * Undoes the extra turn the pose model gives the shoulders in a three-quarter view. It puts the near
+ * shoulder too near and the far one too far, so the chest turns past where the person's is. The width gives
+ * it away: one person's shoulders came out 31 cm wide facing the camera and 40 cm turned away from it, while
+ * their hips stayed at 19 to 20. Across and up are right, because they come from the picture, so the depth
+ * between the shoulders is what's divided down, by one factor for the whole clip: the one that keeps the
+ * shoulders as wide in the turned frames as in the frames that face the camera. Each arm moves with its shoulder.
+ * @param {Vector3[][]} joints  Changed in place.
+ * @param {boolean[]} found
+ * @returns {number} The factor, 1 when nothing was changed.
+ */
+export function evenShoulders(joints, found) {
+  const median = (/** @type {number[]} */ values) => values.sort((a, b) => a - b)[Math.floor(values.length / 2)];
+  const spans = joints.flatMap((pose, i) => {
+    if (!found[i]) return [];
+    const across = pose[L.leftShoulder].clone().sub(pose[L.rightShoulder]);
+    const torso = pose[L.leftShoulder].clone().add(pose[L.rightShoulder]).sub(pose[L.leftHip]).sub(pose[L.rightHip]).length() / 2;
+    const flat = Math.hypot(across.x, across.y);
+    return [{ flat, deep: Math.abs(across.z), width: across.length(), torso, turn: Math.atan2(Math.abs(across.z), flat) }];
+  });
+  if (!spans.length) return 1;
+  // Near the front view the width hardly depends on the depth, so those frames show the real one.
+  const facing = spans.filter((s) => s.turn < Math.PI / 9);
+  const width = facing.length >= spans.length / 10 ? median(facing.map((s) => s.width)) : SHOULDER_WIDTH * median(spans.map((s) => s.torso));
+  // Side-on, the depth is nearly all of the width, and scaling it hardly changes which way the chest faces.
+  const turned = spans.filter((s) => s.turn > Math.PI / 6 && s.turn < (Math.PI * 7) / 18 && s.flat < width);
+  if (turned.length < spans.length / 20) return 1;
+  const factor = Math.min(MAX_SHOULDER_DEPTH, Math.max(1, median(turned.map((s) => s.deep / Math.sqrt(width ** 2 - s.flat ** 2)))));
+  for (const pose of joints) {
+    const shift = ((pose[L.leftShoulder].z - pose[L.rightShoulder].z) * (1 - 1 / factor)) / 2;
+    for (const j of LEFT_ARM) pose[j].z -= shift;
+    for (const j of RIGHT_ARM) pose[j].z += shift;
+  }
+  return factor;
 }
 
 /**
@@ -278,9 +324,16 @@ function distance(a, b) {
 }
 
 /**
+ * How sure the model has to be that it sees a joint. A knee in full view of the camera can score as low as
+ * 0.3 when the trousers and the wall are both pale, or in the middle of a flip. An ankle that the picture's
+ * edge cut off scored under 0.15, when it wasn't already placed outside the picture.
+ */
+const MIN_VISIBILITY = 0.25;
+
+/**
  * Whether the shoulders, hips, knees, and ankles are all in the frame. Each joint has to be inside the
  * picture (and, when the model reports it, present in it), and of each left-right pair at least one has
- * to be clearly visible. The other may be hidden behind the body: in a side view the far leg is behind
+ * to be visible. The other may be hidden behind the body: in a side view the far leg is behind
  * the near one, and the model still places it, with a low visibility score. A body cut off by the frame
  * fails, because then both joints of a pair are outside the picture or neither is visible. The nose has
  * to be inside the picture too, so a cropped head fails.
@@ -293,7 +346,7 @@ export function wholeBodyInFrame(image) {
     const a = image[FULL_BODY[k]];
     const b = image[FULL_BODY[k + 1]];
     if (!inside(a) || !inside(b)) return false;
-    if (a[3] < 0.5 && b[3] < 0.5) return false;
+    if (a[3] < MIN_VISIBILITY && b[3] < MIN_VISIBILITY) return false;
   }
   return true;
 }

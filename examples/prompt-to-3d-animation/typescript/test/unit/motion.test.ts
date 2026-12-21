@@ -4,7 +4,7 @@ import { Quaternion, Vector3 } from "three";
 // @ts-ignore The motion code is plain JavaScript shared with the page.
 import { findContacts, footSlide, jitter, lockFeet, loopMotion, solePoints, trackFeet } from "../../public/motion/cleanup.js";
 // @ts-ignore
-import { LANDMARK as L, fixTurns, prepareTrack, wholeBodyInFrame } from "../../public/motion/landmarks.js";
+import { LANDMARK as L, evenShoulders, fixTurns, prepareTrack, wholeBodyInFrame } from "../../public/motion/landmarks.js";
 // @ts-ignore
 import { createMannequin } from "../../public/motion/mannequin.js";
 // @ts-ignore
@@ -80,6 +80,11 @@ test("a side view's hidden far leg still counts as a whole body; a body cut off 
   side[L.rightKnee][3] = 0.1;
   side[L.rightAnkle][3] = 0.15;
   assert.ok(wholeBodyInFrame(side), "one leg hidden behind the other");
+  // A pale leg against a pale wall, in full view: the model places the near knee right but isn't sure of it.
+  const pale = body();
+  pale[L.leftKnee][3] = 0.4;
+  pale[L.rightKnee][3] = 0.1;
+  assert.ok(wholeBodyInFrame(pale), "knees with little contrast");
   // Both ankles hidden is not a side view, it's a body whose feet can't be seen.
   const noFeet = body();
   noFeet[L.leftAnkle][3] = 0.2;
@@ -96,6 +101,37 @@ test("a side view's hidden far leg still counts as a whole body; a body cut off 
   const absent = body().map((p) => [...p, 0.99]);
   absent[L.leftKnee][4] = 0.1;
   assert.ok(!wholeBodyInFrame(absent), "a knee the model says isn't present");
+});
+
+test("shoulders the model turned too far come back to where they face, and right ones are left alone", () => {
+  const body = createMannequin();
+  // Someone turning from the front to 60 degrees and back, with the depth between the shoulders exaggerated.
+  const turning = (exaggerated: number, turn: (i: number) => number) =>
+    Array.from({ length: 60 }, (_, i) => {
+      pose(body, { Hips: [0, turn(i), 0], LeftUpperArm: [0, 0, 40] }, new Vector3(0, 0.95, 0));
+      const points = landmarks(body).map((p) => p.clone());
+      const extra = ((points[L.leftShoulder].z - points[L.rightShoulder].z) * (exaggerated - 1)) / 2;
+      for (const j of [11, 13, 15, 17, 19, 21]) points[j].z += extra;
+      for (const j of [12, 14, 16, 18, 20, 22]) points[j].z -= extra;
+      return points;
+    });
+  const there = (i: number) => 60 * Math.sin((i / 59) * Math.PI);
+  const found = Array.from({ length: 60 }, () => true);
+  const facing = (points: Vector3[]) => (Math.atan2(points[L.leftShoulder].z - points[L.rightShoulder].z, points[L.leftShoulder].x - points[L.rightShoulder].x) * 180) / Math.PI;
+
+  const right = turning(1, there);
+  const wrong = turning(1.45, there);
+  assert.ok(Math.abs(facing(wrong[30]) - facing(right[30])) > 7, "the exaggerated body starts out over-turned");
+  const factor = evenShoulders(wrong, found);
+  assert.ok(Math.abs(factor - 1.45) < 0.08, `factor ${factor}`);
+  for (let i = 0; i < 60; i++) {
+    assert.ok(Math.abs(facing(wrong[i]) - facing(right[i])) < 2, `frame ${i}: ${facing(wrong[i])} against ${facing(right[i])}`);
+    // The hand moved with the shoulder, so the arm points the way it did.
+    assert.ok(wrong[i][L.leftWrist].distanceTo(right[i][L.leftWrist]) < 0.02);
+  }
+  // Nothing to undo when the widths already agree, or in a clip filmed from the front.
+  assert.ok(evenShoulders(right, found) < 1.03);
+  assert.equal(evenShoulders(turning(1, () => 5), found), 1);
 });
 
 test("a long stretch with nobody in view doesn't pull the frames beside it toward zero", () => {

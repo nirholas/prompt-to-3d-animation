@@ -417,10 +417,10 @@ async function processTake(take, signal) {
     failCell(cell, `The check failed: ${message}`);
     return { take, out, verdict: null, passed: false, canRetry: false, checkError: message };
   }
-  const { verdict, passed, totalUsd, canRetry, secondOpinion } = await response.json();
+  const { verdict, passed, totalUsd, canRetry, looks } = await response.json();
   setCost(totalUsd);
   showVerdict(cell, verdict, passed);
-  if (secondOpinion) append(cell, "p", "note", "The first look didn't pass, so Grok judged it a second time; the better verdict counts.");
+  if (looks.length > 1) append(cell, "p", "note", `Grok looked ${looks.length} times and scored it ${looks.slice(0, -1).join(", ")} and ${looks.at(-1)}. The middle look counts.`);
   finishCell(cell, `${verdict.score}/100`, passed ? "done" : "failed");
   return { take, out, verdict, passed, canRetry, checkError: null };
 }

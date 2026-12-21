@@ -5,15 +5,18 @@ import { applyFrame } from "./retarget.js";
 
 /**
  * @typedef {ReturnType<typeof import("./solve.js").solveMotion>} Solved
- * @typedef {"left side nearer" | "right side nearer" | "facing the camera" | "back to the camera"} CameraSide
+ * @typedef {"left side nearer" | "right side nearer" | "facing the camera" | "back to the camera"
+ *   | `${"facing" | "back to"} the camera at an angle, ${"left" | "right"} side nearer`} CameraSide
  * @typedef {{ time: number, video: HTMLCanvasElement, render: HTMLCanvasElement, side?: CameraSide }} Pair
  *   side: how the character stands toward the camera in that frame, measured in the 3D scene.
  */
 
 /**
- * How a body stands toward the camera, from its left-right axis: one side nearer the camera when that axis
- * points at least 35 degrees toward the camera, otherwise facing it or turned away. In a side view a vision
- * model can't reliably tell the near arm from the far one, so this is written on each render for the judge.
+ * How a body stands toward the camera, from its left-right axis: within 20 degrees of facing it or of having
+ * its back to it, side-on past 60, and at an angle in between. In a side view a vision model can't reliably
+ * tell the near arm from the far one, so this is written on each render for the judge. The judge believes
+ * the words, so they have to be right: when a body 30 degrees round was called "facing the camera", it said
+ * the mannequin faced the wrong way.
  * @param {Vector3} camera  The camera's position.
  * @param {Vector3} left  A point on the body's left (say, between the left shoulder and hip).
  * @param {Vector3} right  The same point on its right.
@@ -25,11 +28,12 @@ export function cameraSide(camera, left, right, up) {
   const center = left.clone().add(right).multiplyScalar(0.5);
   const view = center.sub(camera).normalize();
   const leftAway = across.dot(view);
-  if (leftAway > Math.sin((35 * Math.PI) / 180)) return "right side nearer";
-  if (leftAway < -Math.sin((35 * Math.PI) / 180)) return "left side nearer";
+  const near = leftAway > 0 ? "right" : "left";
+  if (Math.abs(leftAway) > Math.sin((60 * Math.PI) / 180)) return `${near} side nearer`;
   // Facing is left crossed with up, the same convention as describeRig().
   const forward = new Vector3().crossVectors(across, up);
-  return forward.dot(view) < 0 ? "facing the camera" : "back to the camera";
+  const facing = forward.dot(view) < 0 ? "facing" : "back to";
+  return Math.abs(leftAway) > Math.sin((20 * Math.PI) / 180) ? `${facing} the camera at an angle, ${near} side nearer` : `${facing} the camera`;
 }
 
 /**
