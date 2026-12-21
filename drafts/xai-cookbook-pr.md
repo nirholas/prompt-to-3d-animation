@@ -1,6 +1,6 @@
 # Draft: pull request to xai-org/xai-cookbook
 
-Not opened. The owner opens it, only after Eric Zakariasson says a 3D example is welcome.
+Opened on 2026-12-21: https://github.com/xai-org/xai-cookbook/pull/103
 The live numbers below are from the final runs on 2026-12-21. The branch is ready on the
 fork: `nirholas/xai-cookbook`, `add-prompt-to-3d-animation`.
 
