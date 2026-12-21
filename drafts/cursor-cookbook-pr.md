@@ -24,4 +24,4 @@ Type a move, have Grok Imagine film a person doing it, find the pose in every fr
 - Run: `npm install`, then `npm run web` (a local page) or `npm start -- "a zombie walk"` (terminal, headless Chromium).
 - Tests: `npm test` runs unit, integration, and end-to-end tests against a mock of the API; `npm run test:live` runs against the real API and stops before a $15 total.
 - Dependencies: `@grok/sdk`, `three` (MIT), `@mediapipe/tasks-vision` (Apache-2.0), `playwright-core` (Apache-2.0). No third-party 3D assets.
-- Cost per run: $0.86 to $1.20 over five live runs (median $0.86), almost all of it the 720p video at $0.14 a second; 4 to 7.5 minutes a run on a CPU-only machine.
+- Cost per run: $0.76 (5 s) to $1.20 (8 s) in live runs, almost all of it the 720p video at $0.14 a second; 4 to 8 minutes a run on a CPU-only machine.

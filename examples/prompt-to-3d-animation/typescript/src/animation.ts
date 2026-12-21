@@ -234,7 +234,7 @@ export function passes(verdict: Verdict): boolean {
 // How many times Grok judges each take. Looking at the same picture twice can disagree: over five looks
 // each at good captures, about one in five was far off (18 where the others said 68 to 84, or "swapped limbs"
 // where nothing was swapped). The middle of three looks isn't moved by one stray, in either direction, and
-// the looks run at once, so they cost about two cents more and no extra time.
+// the looks run at once, so they cost about two cents more and little extra time.
 export const LOOKS = 3;
 
 // Judges a take several times and keeps the middle verdict. `looks` has every look's score, lowest first.

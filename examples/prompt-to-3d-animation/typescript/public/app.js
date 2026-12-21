@@ -24,8 +24,10 @@ let ownVideo = null;
 let cells = 0;
 /** @type {string[]} */
 let blobs = [];
-// Where the animation starts in the video, in seconds: later than 0 when a loop was cut from the middle.
-let offset = 0;
+// The stretch of the video the animation was made from, in seconds. A loop is cut from the middle, and the
+// player shows only that part, so the person and the character do the same thing all the way round.
+const WHOLE = { from: 0, to: Infinity };
+let span = WHOLE;
 
 const LIMITS = { move: 120, style: 120, upload: 100 * 1024 * 1024 };
 
@@ -145,7 +147,8 @@ player.addEventListener("pause", () => {
 });
 player.addEventListener("seeked", sync);
 scrub.addEventListener("input", () => {
-  player.currentTime = Number(scrub.value) * (player.duration || 0);
+  const { from, length } = shown();
+  player.currentTime = from + Number(scrub.value) * length;
   sync();
 });
 
@@ -155,10 +158,21 @@ function follow() {
   if (!player.paused) requestAnimationFrame(follow);
 }
 function sync() {
+  const { from, length } = shown();
+  // Back to the start of a loop when it plays past the end, or when the video has just loaded. The slack is
+  // for a seek that lands just before the time asked for.
+  const past = !player.paused && player.currentTime >= from + length;
+  if (span !== WHOLE && length && !player.seeking && (past || player.currentTime < from - 0.02)) player.currentTime = from;
+  const time = Math.min(Math.max(0, player.currentTime - from), length);
+  viewer.setTime(time);
+  if (length) scrub.value = String(time / length);
+  $("time").textContent = `${time.toFixed(2)} / ${length.toFixed(2)} s`;
+}
+/** The part of the video the player shows: where it starts, and how long it is. */
+function shown() {
   const duration = player.duration || 0;
-  viewer.setTime(player.currentTime - offset);
-  if (duration) scrub.value = String(player.currentTime / duration);
-  $("time").textContent = `${player.currentTime.toFixed(2)} / ${duration.toFixed(2)} s`;
+  const from = Math.min(span.from, duration);
+  return { from, length: Math.min(span.to, duration) - from };
 }
 
 async function start() {
@@ -435,7 +449,7 @@ async function finish(best, takes, signal) {
   player.src = take.url;
   player.loop = true;
   $("video-empty").hidden = true;
-  offset = out.report.loop ? out.report.loop.from / out.report.fps : 0;
+  span = out.report.loop ? { from: out.report.loop.from / out.report.fps, to: out.report.loop.to / out.report.fps } : WHOLE;
   // Start the 3D view from where the video's camera was, scaled to the character.
   const camera = videoCamera(out.judged.stage, out.judged.track.vfov, out.judged.track.aspect);
   const scale = out.exported.motion.scale;
@@ -506,6 +520,7 @@ function reset() {
   viewer.clear();
   player.removeAttribute("src");
   player.load();
+  span = WHOLE;
   $("video-empty").hidden = false;
   $("verdict").hidden = true;
   $("downloads").hidden = true;

@@ -1,6 +1,6 @@
 // Renders the animated character from the camera that filmed the clip, so a frame of the video and the
 // same frame of the animation can be laid side by side: for a person to look at, and for Grok to judge.
-import { AmbientLight, DirectionalLight, Group, HemisphereLight, Mesh, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, Scene, Vector3, WebGLRenderer } from "three";
+import { AmbientLight, CircleGeometry, DirectionalLight, Group, HemisphereLight, Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, Scene, Vector3, WebGLRenderer } from "three";
 import { applyFrame } from "./retarget.js";
 
 /**
@@ -34,6 +34,30 @@ export function cameraSide(camera, left, right, up) {
   const forward = new Vector3().crossVectors(across, up);
   const facing = forward.dot(view) < 0 ? "facing" : "back to";
   return Math.abs(leftAway) > Math.sin((20 * Math.PI) / 180) ? `${facing} the camera at an angle, ${near} side nearer` : `${facing} the camera`;
+}
+
+/** The backdrop's color, and how far behind the character it stands, in meters. */
+const WALL = { color: 0xe8ebee, behind: 1.5 };
+
+/**
+ * The wall the floor runs up to, as in the room that was filmed. Without one the floor goes on to the horizon,
+ * halfway up the picture, and someone upside down in the air looks like they're lying on it.
+ * @param {PerspectiveCamera} camera @param {Vector3[]} people  Where the person is in each frame shown.
+ */
+function backdrop(camera, people) {
+  const away = camera.getWorldDirection(new Vector3()).setY(0).normalize();
+  const farthest = people.reduce((a, b) => (b.dot(away) > a.dot(away) ? b : a));
+  const wall = new Mesh(new PlaneGeometry(40, 20), new MeshBasicMaterial({ color: WALL.color }));
+  wall.position.copy(farthest).addScaledVector(away, WALL.behind).setY(0);
+  wall.lookAt(wall.position.clone().sub(away));
+  return wall;
+}
+
+/** A patch of shade on the floor under the character, which shows how high off it they are. */
+function shade() {
+  const patch = new Mesh(new CircleGeometry(0.3, 32), new MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.18 }));
+  patch.rotation.x = -Math.PI / 2;
+  return patch;
 }
 
 /**
@@ -89,13 +113,16 @@ export async function renderPairs({ solved, model, videoUrl, frames, width = 480
   const renderer = new WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: false });
   renderer.setPixelRatio(1);
   renderer.setSize(width, height, false);
-  renderer.setClearColor(0xe8ebee);
+  renderer.setClearColor(WALL.color);
   const { scene, holder } = matchingScene(model, motion.scale);
   // The holder scales the character back to the performer's size, so the stage is in the performer's
   // meters and the camera stays where the stage transform put it.
   const camera = videoCamera(stage, track.vfov, track.aspect);
   // The full view's size sets the camera's aspect too, so it's given in frame heights.
   camera.setViewOffset(track.aspect, 1, crop.x * track.aspect, crop.y, crop.width * track.aspect, crop.height);
+  const from = solved.report.loop?.from ?? 0;
+  const under = shade();
+  scene.add(under, backdrop(camera, frames.map((i) => performerHips(solved, from + i))));
 
   const video = document.createElement("video");
   video.muted = true;
@@ -128,9 +155,10 @@ export async function renderPairs({ solved, model, videoUrl, frames, width = 480
       // comparison is of poses, and it's harder between bodies in different places.
       holder.position.set(0, 0, 0);
       holder.updateMatrixWorld(true);
-      const person = performerHips(solved, (solved.report.loop?.from ?? 0) + i);
+      const person = performerHips(solved, from + i);
       const hips = rig.bones.hips.getWorldPosition(new Vector3());
       holder.position.set(person.x - hips.x, 0, person.z - hips.z);
+      under.position.set(person.x, 0, person.z);
       holder.updateMatrixWorld(true);
       const side = sideOf(rig, camera);
       renderer.render(scene, camera);
