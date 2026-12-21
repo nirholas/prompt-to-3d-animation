@@ -100,6 +100,9 @@ test("a full run: the steps appear as cells, the player syncs, and the files dow
     input.value = "0.5";
     input.dispatchEvent(new Event("input"));
   });
+  // The result plays by itself once it's ready, and the button says so.
+  assert.equal(await page.textContent("#play"), "Pause");
+  assert.equal(await page.$eval("#player", (v) => (v as HTMLVideoElement).paused), false);
   // A loop is cut from the video, and the player shows only that stretch: halfway is halfway through the loop.
   const { loop, fps, seconds } = report.motion.motion;
   assert.ok(loop && loop.to > loop.from, "the plan asks for a loop");

@@ -5,7 +5,7 @@ import { ENV_FILE, hasApiKey } from "./files.ts";
 
 const USAGE = `Usage: npm start -- "<move>" [options]
 
-Each run is billed to your xAI key: about $0.71 to $1.20 a run, or about $0.18 with --lite.
+Each run is billed to your xAI key: about $0.76 to $1.20 a run, or about $0.20 with --lite.
 Only one person's motion works: animals, vehicles and groups don't.
 
   --style "<how>"        How it's performed, like "exaggerated, cartoonish"

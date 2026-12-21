@@ -457,6 +457,8 @@ async function finish(best, takes, signal) {
   viewer.show(out.exportModel, out.clip, { position: camera.position.clone().multiplyScalar(scale), target: new Vector3(0, hips ? hips.y * 0.85 : 0.9, 0) });
   playButton.disabled = false;
   scrub.disabled = false;
+  // Changing the source stops the video without a pause event, so the button would still say Pause.
+  void player.play().catch(() => playButton.replaceChildren("Play"));
   $("verdict").hidden = false;
   if (best.verdict) showVerdict($("verdict"), best.verdict, best.passed, true);
   else $("verdict").textContent = `Not checked: ${best.checkError}`;

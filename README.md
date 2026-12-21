@@ -16,11 +16,11 @@ model and **about $0.20 with `--lite`** in our live tests.
 
 ![The app after a run: the source video and the animated 3D mannequin play side by side, with the check's score and the GLB, BVH, video and report downloads](media/screenshot-3-result.png)
 
-▶ [Watch the demo](media/demo.mp4) (47 s): a live run of "a zombie walk" on 2026-12-19, sped up where it waits. Grok
-plans the shot and films 8 s of video, the page finds the pose in every frame and puts it on the mannequin, and Grok's
-check scores the match 68/100 and names what's off (arms too straight, the far knee lifts too high). The run cost
-$1.17 and took 7.4 minutes. The screenshots are from the same run (the saved-files folder is blurred). The numbers
-in [Cost and speed](#cost-and-speed) and [What works and what doesn't](#what-works-and-what-doesnt) are from live runs.
+▶ [Watch the demo](media/demo.mp4) (47 s): a live run of "a zombie walk" on 2026-12-21, sped up where it waits. Grok
+plans the shot and films 8 s of video, the page finds the pose in every frame and puts it on the mannequin, and Grok
+looks at the result three times (72, 72 and 82, so 72/100). The run cost $1.17 and took 5 minutes. The screenshots
+are from the same run (the saved-files folder is blurred). The numbers in [Cost and speed](#cost-and-speed) and
+[What works and what doesn't](#what-works-and-what-doesnt) are from live runs.
 
 ## Contents
 
